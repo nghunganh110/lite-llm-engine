@@ -64,6 +64,7 @@ def test_paged_attention_blockwise_matches_reference_cpu() -> None:
     torch.testing.assert_close(blk, ref, atol=1e-5, rtol=1e-5)
 
 
+@pytest.mark.cuda
 @pytest.mark.skipif(not (torch.cuda.is_available() and HAVE_TRITON), reason="Requires CUDA + Triton")
 def test_triton_paged_attention_and_int8_matmul_gpu() -> None:
     from lite_llm_engine.kernels.int8_matmul import int8_matmul

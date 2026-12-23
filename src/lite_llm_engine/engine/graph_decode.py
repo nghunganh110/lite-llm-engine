@@ -91,7 +91,6 @@ class GraphDecoder:
         n = len(ids)
         assert k >= 1 and n + max_new + k <= self.max_len, "the cache does not have room for the prompt, the generated tokens and a block"
         fwd = self.add_block(k)
-        T = k + 1
         t0 = _tick()
         context = list(ids) + [int(self._prefill(ids).argmax(-1))]
         ttft = _tick() - t0

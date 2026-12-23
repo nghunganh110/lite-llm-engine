@@ -2,7 +2,7 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-[`05_ngram_speculation.ipynb`](../05_ngram_speculation.ipynb) answers the question Stage 5 ended with: a decode step still reads all the weights to produce one token per sequence, so what if one step could produce several?
+`05_ngram_speculation.ipynb` answers the question Stage 5 ended with: a decode step still reads all the weights to produce one token per sequence, so what if one step could produce several?
 
 A decode step on this GPU is launch-bound, so feeding it a few more tokens costs almost nothing. Speculative decoding spends that slack. A draft guesses the next `k` tokens, one forward pass feeds the last token and the whole draft together and reads the model's own choice after each, and the longest prefix of the draft that agrees with the model is kept, plus one bonus token. Every kept token is the model's own greedy choice, so the output is the same as plain greedy decoding, only in fewer passes. The draft here is **prompt lookup**: find where the last few tokens occurred earlier in the context and propose what followed them. It needs no second model, and it works when the output repeats the input. Checking the draft needs two small changes: `model.forward` can return the logits of every position and accept several tokens on a non-empty cache when given an explicit mask, and `KVCache.truncate` rolls the cache back over the rejected tokens. The notebook proves this correct first: the output equals plain greedy decoding for several draft lengths on real prompts, a negative control shows that skipping the rollback breaks the output, and two artificial drafts (always wrong, always right) show the extremes. Then it runs these experiments:
 
@@ -73,7 +73,7 @@ All plots are listed, with captions, under [Plots](../RESULTS.md#stage6-plots) i
 
 ## Exercises
 
-1. Use `Qwen/Qwen2.5-0.5B` to draft for larger models of the same family and measure how cheap the draft has to be for speculation to win. This is now the next stage, [`06_draft_model_speculation.ipynb`](../06_draft_model_speculation.ipynb).
+1. Use `Qwen/Qwen2.5-0.5B` to draft for larger models of the same family and measure how cheap the draft has to be for speculation to win. This is now the next stage, `06_draft_model_speculation.ipynb`.
 2. Run speculative decoding inside the continuous or paged scheduler. Each sequence accepts a different number of tokens per pass, so the batch is ragged. What has to change in the decode view and the mask, and how does the measured gain compare with the projection?
 3. Speculative sampling (accepting a draft token with probability `min(1, p_target / p_draft)`) needs the draft's probabilities, which an n-gram lookup does not have, so it moved to the next stage.
 4. Propose the continuations of the two most recent matches and check both in one pass with a tree-shaped mask. When does it beat a single, longer draft?

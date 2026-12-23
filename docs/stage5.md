@@ -2,7 +2,7 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-[`04_paged_kv_cache.ipynb`](../04_paged_kv_cache.ipynb) answers the question Stage 4 ended with: what if a sequence held only the memory its request needs, instead of a rectangle sized for the longest request?
+`04_paged_kv_cache.ipynb` answers the question Stage 4 ended with: what if a sequence held only the memory its request needs, instead of a rectangle sized for the longest request?
 
 It cuts the KV memory into small fixed-size blocks in one shared pool. A `BlockAllocator` hands blocks out and takes them back, and `PagedCache` gives every sequence a block table, the list of blocks that hold its tokens, so token `t` lives in block `table[t // block_size]` at offset `t % block_size`. A request is admitted when the pool has enough free blocks for all it will store and returns them the moment it finishes, so blocks are recycled and scattered over the pool. Attention gathers a sequence's keys and values through its block table into one dense tensor, then runs the same attention as before (a fused paged-attention kernel would read the blocks in place, which is exercise 2). `run_paged` is `run_continuous` with admission by memory in place of admission by free slot. It proves this correct first: the tokens match running each request alone while requests wait for memory and blocks are recycled, the block size does not change them, and a negative control shows that the mask hiding a recycled block's stale keys matters. Then it runs these experiments:
 

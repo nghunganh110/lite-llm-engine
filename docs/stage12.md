@@ -2,14 +2,14 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-> **Status.** The engine, its server and the load generator are built and tested on a CPU (a tiny random-weight model, real sockets). [`11_engine.ipynb`](../11_engine.ipynb) and [`99_vllm_compare.ipynb`](../99_vllm_compare.ipynb) have run on a Kaggle T4, and their results are below. The head-to-head with vLLM took two sessions: the first could not create vLLM's environment, and in the second vLLM ran with its default settings.
+> **Status.** The engine, its server and the load generator are built and tested on a CPU (a tiny random-weight model, real sockets). `11_engine.ipynb` and `99_vllm_compare.ipynb` have run on a Kaggle T4, and their results are below. The head-to-head with vLLM took two sessions: the first could not create vLLM's environment, and in the second vLLM ran with its default settings.
 
 Stages 1 to 11 were experiments. Each had its own loop: a cache here, a scheduler there, a graph decoder for one sequence, a speculative decoder for one sequence. None of them could serve a request, because a server needs one object that owns the model and its KV memory, accepts requests whenever they arrive, and returns tokens as it makes them. This stage is that object, and then the measurement the whole series was heading for: the same trace served by this engine, by Hugging Face `generate` and by vLLM, timed by the same client on the same clock.
 
 It adds no new lever. Every technique in the engine was measured earlier (continuous batching in Stage 4, the paged cache in Stage 5, lookup speculation in Stages 6 and 10, graph capture in Stage 10), and the engine is where they meet. What is new is what it takes to make them meet: a decode step for a changing set of requests that can live in a CUDA graph, speculation that applies only when it cannot hurt anyone else, sampling per request, and a measurement method that does not hide overload.
 
-- [`11_engine.ipynb`](../11_engine.ipynb) builds and measures the engine: correctness against plain decoding on the GPU, the decode paths under load, the engine against Hugging Face at four arrival rates, latency mode, and the server in its own process. It saves `results/stage12.json`.
-- [`99_vllm_compare.ipynb`](../99_vllm_compare.ipynb) runs vLLM, this repo's server and Hugging Face on the same traces in one session. It is an appendix on purpose (numbered 99, outside the stage chain): vLLM brings its own pinned PyTorch and may or may not run on a T4, and an outside package must not be able to stop the numbered notebooks from running or publishing. It publishes only its own results file (`results/vllm_compare.json`), never code.
+- `11_engine.ipynb` builds and measures the engine: correctness against plain decoding on the GPU, the decode paths under load, the engine against Hugging Face at four arrival rates, latency mode, and the server in its own process. It saves `results/stage12.json`.
+- `99_vllm_compare.ipynb` runs vLLM, this repo's server and Hugging Face on the same traces in one session. It is an appendix on purpose (numbered 99, outside the stage chain): vLLM brings its own pinned PyTorch and may or may not run on a T4, and an outside package must not be able to stop the numbered notebooks from running or publishing. It publishes only its own results file (`results/vllm_compare.json`), never code.
 
 ## What was built
 
@@ -162,7 +162,7 @@ The two modes are different regimes. One request at a time is where the engine's
 
 ## How to run it
 
-- **Notebooks.** Run [`11_engine.ipynb`](../11_engine.ipynb) on a Kaggle T4 (Internet on), then [`99_vllm_compare.ipynb`](../99_vllm_compare.ipynb) (it installs vLLM into its own environment with `uv`, so it takes longer to start, and a cell before the long loop brings vLLM up on the smaller model so that a failure shows early). Set `QUICK = True` for a short pass. Three processes share the GPU in that notebook (vLLM, the engine's server and the Hugging Face model), so `GPU_SHARE` sets how much vLLM reserves per model size; on a different GPU, check that the three fit.
+- **Notebooks.** Run `11_engine.ipynb` on a Kaggle T4 (Internet on), then `99_vllm_compare.ipynb` (it installs vLLM into its own environment with `uv`, so it takes longer to start, and a cell before the long loop brings vLLM up on the smaller model so that a failure shows early). Set `QUICK = True` for a short pass. Three processes share the GPU in that notebook (vLLM, the engine's server and the Hugging Face model), so `GPU_SHARE` sets how much vLLM reserves per model size; on a different GPU, check that the three fit.
 - **The server.** `python -m minivllm.server --model Qwen/Qwen2.5-0.5B --graph --warmup --speculate-k 4 --port 8000`, then `curl -N localhost:8000/v1/completions -d '{"prompt": "Hello", "max_tokens": 32, "stream": true}'`.
 - **The engine in code.**
 

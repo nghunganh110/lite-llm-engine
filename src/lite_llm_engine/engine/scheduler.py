@@ -1,6 +1,6 @@
 import time
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import torch
 from lite_llm_engine.cache.kv_cache import KVCache, SlotCache, PagedCache
 from lite_llm_engine.engine.batching import left_pad, Layout

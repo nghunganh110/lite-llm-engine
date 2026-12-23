@@ -2,13 +2,13 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-> **Status.** Built, tested on a CPU and **measured on a Kaggle T4** (full run, no variant failed): [`13_paged_kernel.ipynb`](../13_paged_kernel.ipynb) saved `results/stage14.json`, and the numbers are in [`RESULTS.md`](../RESULTS.md#stage14). Both kernels compile, are exact and run inside the CUDA graphs. They win clearly when rows fill only part of their bucket, tie or lose at a full bucket, and move their bytes at a small share of the memory bandwidth; in the engine they take a modest share off the time per token at low rates and a large one at the top rate on the larger model. The eager fallback of Stage 13 turned from a help into a cost. The gap to vLLM narrowed again and did not close.
+> **Status.** Built, tested on a CPU and **measured on a Kaggle T4** (full run, no variant failed): `13_paged_kernel.ipynb` saved `results/stage14.json`, and the numbers are in [`RESULTS.md`](../RESULTS.md#stage14). Both kernels compile, are exact and run inside the CUDA graphs. They win clearly when rows fill only part of their bucket, tie or lose at a full bucket, and move their bytes at a small share of the memory bandwidth; in the engine they take a modest share off the time per token at low rates and a large one at the top rate on the larger model. The eager fallback of Stage 13 turned from a help into a cost. The gap to vLLM narrowed again and did not close.
 
 Stage 13 found that a batched decode step was mostly copies and removed the head expansion by folding the query heads. What is left is the **gather**: the blocks of every row are copied, through the block table, into one dense tensor of keys and one of values of a fixed width (the bucket), twice over, and only then does attention run. The cost of the gather is that of the bucket and the padding, not of each row's own length, so a step still gets slower as the load fills the buckets. The best engine of Stage 13 was still about three times vLLM's time per token at the top rate on the larger model, with a curve that rose with the load where vLLM's is flat.
 
 This stage builds exercise 4 of Stage 12: attention that **reads the blocks where they are**. It is the idea of Lab 3's exercise `5.2`, an online softmax over blocks, as a Triton kernel inside the engine.
 
-- [`13_paged_kernel.ipynb`](../13_paged_kernel.ipynb) checks the kernels against a reference on the GPU, gates them at the level of one layer (the folded gather path against each kernel, at several fills of the bucket), profiles one step, runs six variants of the engine on the traces of Stage 12 with the step log on, a closed-loop sweep, and serves the best variant over HTTP beside the vLLM rows. It saves `results/stage14.json`.
+- `13_paged_kernel.ipynb` checks the kernels against a reference on the GPU, gates them at the level of one layer (the folded gather path against each kernel, at several fills of the bucket), profiles one step, runs six variants of the engine on the traces of Stage 12 with the step log on, a closed-loop sweep, and serves the best variant over HTTP beside the vLLM rows. It saves `results/stage14.json`.
 
 ## What was built
 
@@ -151,7 +151,7 @@ What the build taught:
 
 ## How to run it
 
-- **The notebook.** Run [`13_paged_kernel.ipynb`](../13_paged_kernel.ipynb) on a Kaggle T4 (Internet on, the secret `minivllm-github-token` **attached before pressing run**). Set `QUICK = True` and `PUSH = False` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes. The full run takes about an hour; restart the kernel before it.
+- **The notebook.** Run `13_paged_kernel.ipynb` on a Kaggle T4 (Internet on, the secret `minivllm-github-token` **attached before pressing run**). Set `QUICK = True` and `PUSH = False` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes. The full run takes about an hour; restart the kernel before it.
 - **One kernel by hand.**
 
   ```python

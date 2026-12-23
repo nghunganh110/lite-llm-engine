@@ -2,7 +2,7 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-[`02_static_batching.ipynb`](../02_static_batching.ipynb) tests the Stage 2 prediction that batch-1 decode is overhead-bound and far below the hardware ridge point, so serving several sequences per step should be nearly free, and then measures what static batching costs.
+`02_static_batching.ipynb` tests the Stage 2 prediction that batch-1 decode is overhead-bound and far below the hardware ridge point, so serving several sequences per step should be nearly free, and then measures what static batching costs.
 
 It first makes batching correct (left-padded prompts, per-sequence RoPE positions, an attention mask) and proves it with four gates before any benchmark. Then it runs these experiments:
 

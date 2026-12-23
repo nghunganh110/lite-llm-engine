@@ -2,13 +2,13 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-> **Status.** Built, tested on a CPU, and run on a Kaggle T4: [`12_batched_step.ipynb`](../12_batched_step.ipynb) completed with no failed variant, and its results are below. The comparison with vLLM uses the rows of an earlier session (see the decisions); a same-session rerun of [`99_vllm_compare.ipynb`](../99_vllm_compare.ipynb) with the best configuration is the next step.
+> **Status.** Built, tested on a CPU, and run on a Kaggle T4: `12_batched_step.ipynb` completed with no failed variant, and its results are below. The comparison with vLLM uses the rows of an earlier session (see the decisions); a same-session rerun of `99_vllm_compare.ipynb` with the best configuration is the next step.
 
 Stage 12 ended with a plain fact and an unproven explanation. Under load vLLM's time per output token stays nearly flat as the offered load rises, while the engine's rises several times over, and on the larger model the engine's capacity is a quarter of vLLM's. The explanation was a hypothesis, with no per-step profile behind it: a captured step reads every block of its bucket for every row, padding rows included, and `MiniQwen` then copies the keys and values of each grouped-query head up to every query head before attention, so the bytes a step moves grow with the batch times the padded length. A slower step keeps more requests running, which fills a larger bucket, which makes the step slower again.
 
 This stage measures that, and then fixes it with three changes that each aim at one part of the cost. They are run one at a time against the same traces and then together, because the point of an ablation is to say which change did what. It is exercise 5 of Stage 12, built in full.
 
-- [`12_batched_step.ipynb`](../12_batched_step.ipynb) counts the bytes of one layer's attention, times its pieces and profiles a whole step; runs seven variants of the engine on the traces of Stage 12 with the per-step log on; reads the fallback threshold from that log; runs a closed-loop concurrency sweep; and serves the best variant over HTTP next to the vLLM rows of [`99_vllm_compare.ipynb`](../99_vllm_compare.ipynb). It saves `results/stage13.json`.
+- `12_batched_step.ipynb` counts the bytes of one layer's attention, times its pieces and profiles a whole step; runs seven variants of the engine on the traces of Stage 12 with the per-step log on; reads the fallback threshold from that log; runs a closed-loop concurrency sweep; and serves the best variant over HTTP next to the vLLM rows of `99_vllm_compare.ipynb`. It saves `results/stage13.json`.
 
 ## What was built
 
@@ -153,7 +153,7 @@ What the build taught:
 
 ## How to run it
 
-- **The notebook.** Run [`12_batched_step.ipynb`](../12_batched_step.ipynb) on a Kaggle T4 (Internet on, the secret `minivllm-github-token` attached). Set `QUICK = True` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes, and it publishes, so set `PUSH = False` if a smoke run should not push. The full run takes about an hour and twenty minutes; restart the kernel before it.
+- **The notebook.** Run `12_batched_step.ipynb` on a Kaggle T4 (Internet on, the secret `minivllm-github-token` attached). Set `QUICK = True` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes, and it publishes, so set `PUSH = False` if a smoke run should not push. The full run takes about an hour and twenty minutes; restart the kernel before it.
 - **One variant by hand.**
 
   ```python

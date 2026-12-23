@@ -2,7 +2,7 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-[`08_fused_int8_and_self_speculation.ipynb`](../08_fused_int8_and_self_speculation.ipynb) takes up what Stage 8 left open. Stage 8 ended with a no-go: weight-only int8 halves the bytes a decode step reads, but none of the three ways PyTorch offers to multiply by an int8 weight (an eager dequantize, the same under `torch.compile`, the built-in `torch._weight_int8pack_mm`) read those bytes as fast as the fp16 layer reads its own, so every int8 decode step was slower than fp16 and a quantized draft raised Stage 7's cost ratio. The result pointed at the missing piece, a kernel that reads the int8 weights as bytes, and at where it would matter most: the 3B model's fp16 step was already mostly limited by reading weights.
+`08_fused_int8_and_self_speculation.ipynb` takes up what Stage 8 left open. Stage 8 ended with a no-go: weight-only int8 halves the bytes a decode step reads, but none of the three ways PyTorch offers to multiply by an int8 weight (an eager dequantize, the same under `torch.compile`, the built-in `torch._weight_int8pack_mm`) read those bytes as fast as the fp16 layer reads its own, so every int8 decode step was slower than fp16 and a quantized draft raised Stage 7's cost ratio. The result pointed at the missing piece, a kernel that reads the int8 weights as bytes, and at where it would matter most: the 3B model's fp16 step was already mostly limited by reading weights.
 
 Stage 9 writes that kernel in Triton and asks what it buys, alone and together with speculative decoding. There are two ways the two could combine, and the notebook measures both.
 

@@ -2,7 +2,7 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-[`07_weight_quantization.ipynb`](../07_weight_quantization.ipynb) asks the question Stage 7 left open from the other side. Stage 7 found that a decode step on this GPU is launch-bound: a draft model with a third of the target's weights still cost most of a target step, and even after a CUDA graph removed the launches the draft step stayed well above what reading its weights alone would take. Weight bytes were not what limited the step. **If a step were limited by the bytes it reads, how much could be saved by reading fewer?**
+`07_weight_quantization.ipynb` asks the question Stage 7 left open from the other side. Stage 7 found that a decode step on this GPU is launch-bound: a draft model with a third of the target's weights still cost most of a target step, and even after a CUDA graph removed the launches the draft step stayed well above what reading its weights alone would take. Weight bytes were not what limited the step. **If a step were limited by the bytes it reads, how much could be saved by reading fewer?**
 
 **Weight-only int8 quantization** stores every weight matrix as one byte per weight plus one scale per output row, and keeps the activations in fp16. For a weight `W` of shape `[out, in]` and a row `r`:
 

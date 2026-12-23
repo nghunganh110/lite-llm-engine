@@ -2,7 +2,7 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-[`03_continuous_batching.ipynb`](../03_continuous_batching.ipynb) answers the question Stage 3 ended with: what if a finished request could leave its slot at once, and a waiting request could take it?
+`03_continuous_batching.ipynb` answers the question Stage 3 ended with: what if a finished request could leave its slot at once, and a waiting request could take it?
 
 It replaces the one-length-for-everyone KV cache with a pool of slots that each have their own length (`SlotCache`), and the wave-by-wave scheduler with an iteration-level one (`run_continuous`). Every iteration, waiting requests are prefilled into free slots (alone, with no padding), one decode step runs for all slots at their own positions, and a request is released the moment it has produced all its tokens. It proves this correct first: the tokens match running each request alone, even when requests arrive over time and slots are reused, and a negative control shows that the mask hiding a reused slot's stale keys matters. Then it runs these experiments:
 

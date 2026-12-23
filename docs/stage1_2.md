@@ -2,7 +2,7 @@
 
 [Overview](../README.md) | [Full report](../REPORT.md) | [Measured numbers](../RESULTS.md) | [How the code works](code.md)
 
-[`01_baseline_and_kv-cache.ipynb`](../01_baseline_and_kv-cache.ipynb) is a guided walkthrough. Each section follows the same shape (Goal, Concept, Code, Result, Takeaway), and you are asked to write down a prediction before every benchmark. The surprising results are the point.
+`01_baseline_and_kv-cache.ipynb` is a guided walkthrough. Each section follows the same shape (Goal, Concept, Code, Result, Takeaway), and you are asked to write down a prediction before every benchmark. The surprising results are the point.
 
 The notebook is a thin driver. Cells that start with `%%writefile` write the `minivllm/` and `bench/` packages, and the notebook then imports them, so the package is the source of truth.
 

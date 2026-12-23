@@ -9,19 +9,19 @@ A tiny LLM inference engine built from scratch, one idea at a time, with a bench
 **What the whole thing taught:** [`docs/learned.md`](docs/learned.md), a few minutes of reading; the headline numbers are the table in [`README.md`](README.md#headline-results).
 
 **Start here:** 
-1. [`01_baseline_and_kv-cache.ipynb`](01_baseline_and_kv-cache.ipynb) covers Stages 1 & 2.
-2. [`02_static_batching.ipynb`](02_static_batching.ipynb) covers Stage 3.
-3. [`03_continuous_batching.ipynb`](03_continuous_batching.ipynb) covers Stage 4. 
-4. [`04_paged_kv_cache.ipynb`](04_paged_kv_cache.ipynb) covers Stage 5. 
-5. [`05_ngram_speculation.ipynb`](05_ngram_speculation.ipynb) covers Stage 6. 
-6. [`06_draft_model_speculation.ipynb`](06_draft_model_speculation.ipynb) covers Stage 7. 
-7. [`07_weight_quantization.ipynb`](07_weight_quantization.ipynb) covers Stage 8. 
-8. [`08_fused_int8_and_self_speculation.ipynb`](08_fused_int8_and_self_speculation.ipynb) covers Stage 9. 
-9. [`09_graph_speculation.ipynb`](09_graph_speculation.ipynb) covers Stage 10. 
-10. [`10_multirow_kernel.ipynb`](10_multirow_kernel.ipynb) covers Stage 11. 
-11. [`11_engine.ipynb`](11_engine.ipynb) covers Stage 12, the engine, and [`99_vllm_compare.ipynb`](99_vllm_compare.ipynb) is its head-to-head with vLLM. 
-12. [`12_batched_step.ipynb`](12_batched_step.ipynb) covers Stage 13, the batched decode step: its cost counted, three changes to it, and the result next to vLLM (done). 
-13. [`13_paged_kernel.ipynb`](13_paged_kernel.ipynb) covers Stage 14, attention that reads the paged cache in place with Triton kernels (measured on a T4). 
+1. `01_baseline_and_kv-cache.ipynb` covers Stages 1 & 2.
+2. `02_static_batching.ipynb` covers Stage 3.
+3. `03_continuous_batching.ipynb` covers Stage 4. 
+4. `04_paged_kv_cache.ipynb` covers Stage 5. 
+5. `05_ngram_speculation.ipynb` covers Stage 6. 
+6. `06_draft_model_speculation.ipynb` covers Stage 7. 
+7. `07_weight_quantization.ipynb` covers Stage 8. 
+8. `08_fused_int8_and_self_speculation.ipynb` covers Stage 9. 
+9. `09_graph_speculation.ipynb` covers Stage 10. 
+10. `10_multirow_kernel.ipynb` covers Stage 11. 
+11. `11_engine.ipynb` covers Stage 12, the engine, and `99_vllm_compare.ipynb` is its head-to-head with vLLM. 
+12. `12_batched_step.ipynb` covers Stage 13, the batched decode step: its cost counted, three changes to it, and the result next to vLLM (done). 
+13. `13_paged_kernel.ipynb` covers Stage 14, attention that reads the paged cache in place with Triton kernels (measured on a T4). 
 
 Run them on a Kaggle T4.
 
@@ -98,7 +98,7 @@ The Stage 2 results are the motivation for everything after it. The roofline sho
 
 ## Stages 1 & 2: Baseline & KV Cache
 
-[`01_baseline_and_kv-cache.ipynb`](01_baseline_and_kv-cache.ipynb) is a guided walkthrough. Each section follows the same shape (Goal, Concept, Code, Result, Takeaway), and you are asked to write down a prediction before every benchmark. The surprising results are the point.
+`01_baseline_and_kv-cache.ipynb` is a guided walkthrough. Each section follows the same shape (Goal, Concept, Code, Result, Takeaway), and you are asked to write down a prediction before every benchmark. The surprising results are the point.
 
 The notebook is a thin driver. Cells that start with `%%writefile` write the `minivllm/` and `bench/` packages, and the notebook then imports them, so the package is the source of truth.
 
@@ -186,7 +186,7 @@ The plots not embedded above are listed, with captions, under [Plots](RESULTS.md
 
 ## Stage 3: Static Batching
 
-[`02_static_batching.ipynb`](02_static_batching.ipynb) tests the Stage 2 prediction that batch-1 decode is overhead-bound and far below the hardware ridge point, so serving several sequences per step should be nearly free, and then measures what static batching costs.
+`02_static_batching.ipynb` tests the Stage 2 prediction that batch-1 decode is overhead-bound and far below the hardware ridge point, so serving several sequences per step should be nearly free, and then measures what static batching costs.
 
 It first makes batching correct (left-padded prompts, per-sequence RoPE positions, an attention mask) and proves it with four gates before any benchmark. Then it runs these experiments:
 
@@ -273,7 +273,7 @@ The plots not embedded above, including the step-latency band, the padding and p
 
 ## Stage 4: Continuous Batching
 
-[`03_continuous_batching.ipynb`](03_continuous_batching.ipynb) answers the question Stage 3 ended with: what if a finished request could leave its slot at once, and a waiting request could take it?
+`03_continuous_batching.ipynb` answers the question Stage 3 ended with: what if a finished request could leave its slot at once, and a waiting request could take it?
 
 It replaces the one-length-for-everyone KV cache with a pool of slots that each have their own length (`SlotCache`), and the wave-by-wave scheduler with an iteration-level one (`run_continuous`). Every iteration, waiting requests are prefilled into free slots (alone, with no padding), one decode step runs for all slots at their own positions, and a request is released the moment it has produced all its tokens. It proves this correct first: the tokens match running each request alone, even when requests arrive over time and slots are reused, and a negative control shows that the mask hiding a reused slot's stale keys matters. Then it runs these experiments:
 
@@ -341,7 +341,7 @@ The plots not embedded above, including the completed-versus-offered load plot, 
 
 ## Stage 5: Paged KV Cache
 
-[`04_paged_kv_cache.ipynb`](04_paged_kv_cache.ipynb) answers the question Stage 4 ended with: what if a sequence held only the memory its request needs, instead of a rectangle sized for the longest request?
+`04_paged_kv_cache.ipynb` answers the question Stage 4 ended with: what if a sequence held only the memory its request needs, instead of a rectangle sized for the longest request?
 
 It cuts the KV memory into small fixed-size blocks in one shared pool. A `BlockAllocator` hands blocks out and takes them back, and `PagedCache` gives every sequence a block table, the list of blocks that hold its tokens, so token `t` lives in block `table[t // block_size]` at offset `t % block_size`. A request is admitted when the pool has enough free blocks for all it will store and returns them the moment it finishes, so blocks are recycled and scattered over the pool. Attention gathers a sequence's keys and values through its block table into one dense tensor, then runs the same attention as before (a fused paged-attention kernel would read the blocks in place, which is exercise 2). `run_paged` is `run_continuous` with admission by memory in place of admission by free slot. It proves this correct first: the tokens match running each request alone while requests wait for memory and blocks are recycled, the block size does not change them, and a negative control shows that the mask hiding a recycled block's stale keys matters. Then it runs these experiments:
 
@@ -415,7 +415,7 @@ The plots not embedded above, including the two single-cache versions of the mem
 
 ## Stage 6: N-gram Speculation
 
-[`05_ngram_speculation.ipynb`](05_ngram_speculation.ipynb) answers the question Stage 5 ended with: a decode step still reads all the weights to produce one token per sequence, so what if one step could produce several?
+`05_ngram_speculation.ipynb` answers the question Stage 5 ended with: a decode step still reads all the weights to produce one token per sequence, so what if one step could produce several?
 
 A decode step on this GPU is launch-bound, so feeding it a few more tokens costs almost nothing. Speculative decoding spends that slack. A draft guesses the next `k` tokens, one forward pass feeds the last token and the whole draft together and reads the model's own choice after each, and the longest prefix of the draft that agrees with the model is kept, plus one bonus token. Every kept token is the model's own greedy choice, so the output is the same as plain greedy decoding, only in fewer passes. The draft here is **prompt lookup**: find where the last few tokens occurred earlier in the context and propose what followed them. It needs no second model, and it works when the output repeats the input. Checking the draft needs two small changes: `model.forward` can return the logits of every position and accept several tokens on a non-empty cache when given an explicit mask, and `KVCache.truncate` rolls the cache back over the rejected tokens. The notebook proves this correct first: the output equals plain greedy decoding for several draft lengths on real prompts, a negative control shows that skipping the rollback breaks the output, and two artificial drafts (always wrong, always right) show the extremes. Then it runs these experiments:
 
@@ -478,7 +478,7 @@ All plots are listed, with captions, under [Plots](RESULTS.md#stage6-plots) in `
 
 ## Stage 7: Draft-Model Speculation
 
-[`06_draft_model_speculation.ipynb`](06_draft_model_speculation.ipynb) takes the checking pass of Stage 6 and replaces its guesser. Prompt lookup is free but can only repeat what is already in the context. A **draft model**, a small model of the same family, guesses new text by ordinary greedy decoding, and a larger model checks the guesses in one pass. The checker `generate_speculative` is not edited: a draft model is just another `proposer(context, k) -> list of token ids`, the interface `PromptLookup` already has. The pair is `Qwen/Qwen2.5-0.5B` as the draft and `Qwen/Qwen2.5-1.5B` and `Qwen/Qwen2.5-3B` as the targets: one family and one tokenizer, and each target fits on a 16 GB T4 next to the draft.
+`06_draft_model_speculation.ipynb` takes the checking pass of Stage 6 and replaces its guesser. Prompt lookup is free but can only repeat what is already in the context. A **draft model**, a small model of the same family, guesses new text by ordinary greedy decoding, and a larger model checks the guesses in one pass. The checker `generate_speculative` is not edited: a draft model is just another `proposer(context, k) -> list of token ids`, the interface `PromptLookup` already has. The pair is `Qwen/Qwen2.5-0.5B` as the draft and `Qwen/Qwen2.5-1.5B` and `Qwen/Qwen2.5-3B` as the targets: one family and one tokenizer, and each target fits on a 16 GB T4 next to the draft.
 
 A draft model changes the question from "is the guess right" to "is the guess worth its price". One round with `k` guesses costs `k` draft steps plus one checking pass, so the notebook starts from a cost model and writes it down before it measures anything:
 
@@ -580,7 +580,7 @@ All plots are listed, with captions, under [Plots](RESULTS.md#stage7-plots) in `
 
 ## Stage 8: Weight-Only Int8 Quantization
 
-[`07_weight_quantization.ipynb`](07_weight_quantization.ipynb) asks the question Stage 7 left open from the other side. Stage 7 found that a decode step on this GPU is launch-bound: a draft model with a third of the target's weights still cost most of a target step, and even after a CUDA graph removed the launches the draft step stayed well above what reading its weights alone would take. Weight bytes were not what limited the step. **If a step were limited by the bytes it reads, how much could be saved by reading fewer?**
+`07_weight_quantization.ipynb` asks the question Stage 7 left open from the other side. Stage 7 found that a decode step on this GPU is launch-bound: a draft model with a third of the target's weights still cost most of a target step, and even after a CUDA graph removed the launches the draft step stayed well above what reading its weights alone would take. Weight bytes were not what limited the step. **If a step were limited by the bytes it reads, how much could be saved by reading fewer?**
 
 **Weight-only int8 quantization** stores every weight matrix as one byte per weight plus one scale per output row, and keeps the activations in fp16. For a weight `W` of shape `[out, in]` and a row `r`:
 
@@ -704,7 +704,7 @@ All plots are listed, with captions, under [Plots](RESULTS.md#stage8-plots) in `
 
 ## Stage 9: A Fused Int8 Kernel, and the Quantized Model as Its Own Draft
 
-[`08_fused_int8_and_self_speculation.ipynb`](08_fused_int8_and_self_speculation.ipynb) takes up what Stage 8 left open. Stage 8 ended with a no-go: weight-only int8 halves the bytes a decode step reads, but none of the three ways PyTorch offers to multiply by an int8 weight (an eager dequantize, the same under `torch.compile`, the built-in `torch._weight_int8pack_mm`) read those bytes as fast as the fp16 layer reads its own, so every int8 decode step was slower than fp16 and a quantized draft raised Stage 7's cost ratio. The result pointed at the missing piece, a kernel that reads the int8 weights as bytes, and at where it would matter most: the 3B model's fp16 step was already mostly limited by reading weights.
+`08_fused_int8_and_self_speculation.ipynb` takes up what Stage 8 left open. Stage 8 ended with a no-go: weight-only int8 halves the bytes a decode step reads, but none of the three ways PyTorch offers to multiply by an int8 weight (an eager dequantize, the same under `torch.compile`, the built-in `torch._weight_int8pack_mm`) read those bytes as fast as the fp16 layer reads its own, so every int8 decode step was slower than fp16 and a quantized draft raised Stage 7's cost ratio. The result pointed at the missing piece, a kernel that reads the int8 weights as bytes, and at where it would matter most: the 3B model's fp16 step was already mostly limited by reading weights.
 
 Stage 9 writes that kernel in Triton and asks what it buys, alone and together with speculative decoding. There are two ways the two could combine, and the notebook measures both.
 
@@ -807,7 +807,7 @@ All plots are listed, with captions, under [Plots](RESULTS.md#stage9-plots) in `
 
 ## Stage 10: A Decode Loop That Lives in CUDA Graphs, and Do Int8 and Speculation Multiply
 
-[`09_graph_speculation.ipynb`](09_graph_speculation.ipynb) picks up the two things Stage 9 could not fix. The fused int8 kernel made a one-token decode step faster than fp16, but only inside a CUDA graph or under `torch.compile`: a Triton kernel launched eagerly costs about as much CPU time as it saves. And anything that fed several tokens through the int8 model was slow, because the kernel for a block of tokens used the tensor cores and read the weights several times slower than the fp16 layer did, so the checking pass of speculative decoding cost the int8 model two to three and a half times a one-token step. Stage 9's speculation loop was eager, so even a fast kernel could not have won in it.
+`09_graph_speculation.ipynb` picks up the two things Stage 9 could not fix. The fused int8 kernel made a one-token decode step faster than fp16, but only inside a CUDA graph or under `torch.compile`: a Triton kernel launched eagerly costs about as much CPU time as it saves. And anything that fed several tokens through the int8 model was slow, because the kernel for a block of tokens used the tensor cores and read the weights several times slower than the fp16 layer did, so the checking pass of speculative decoding cost the int8 model two to three and a half times a one-token step. Stage 9's speculation loop was eager, so even a fast kernel could not have won in it.
 
 Working the Stage 9 numbers through again changed the order of the next steps. The int8 copy as the draft of its own model is the best guesser there is, but its ceiling is set by arithmetic: a draft that is the same model at half the bytes costs about half a target step by construction, so against a fair baseline (the fp16 model in a CUDA graph, not eager) the most a self-draft can give is a modest gain, and it is slower than simply running the int8 model in a graph. It only makes sense when the output has to be exactly the fp16 model's. The question Stage 9 started with is cleaner with a guesser that costs nothing, the n-gram lookup: then the only thing that decides is the cost of the checking pass, and the target, fp16 or int8, is the thing under test.
 
@@ -913,7 +913,7 @@ Every setup is checked against its own plain greedy decoding (the first prompt o
 
 ### Follow-up check (D1 and D2)
 
-The two diagnostic cells sit in [`09_graph_speculation.ipynb`](09_graph_speculation.ipynb) with their outputs; their numbers are not in the results file, so this section gives them in words.
+The two diagnostic cells sit in `09_graph_speculation.ipynb` with their outputs; their numbers are not in the results file, so this section gives them in words.
 
 **D1, the fp16 `lm_head` at one row.** The layer at the 1.5B shape was timed at one, two and three rows, eagerly and in a graph, twice in opposite row orders, with `F.linear` and with a plain matrix product, and with the input padded to two rows with only one used. In a graph one row takes about twice as long as two or three, with both ways of writing it and in both orders (so it is not a warm-up effect), while the padded version takes the two-row time, about twice as fast as the one-row layer it computes the same result for. Eagerly the one-row layer is only about a sixth slower than the two-row one. So the cause is the one-row kernel that cuBLAS selects under graph capture, and the fix is to compute `lm_head` on two rows. That is an avoidable cost in every fp16 graph step at one token (estimated here at about an eighth of the 1.5B step; [Stage 11](docs/stage11.md) later measured the padded step directly and found a few percent), which is why a fair fp16 graph baseline should pad it, and why the figures above that compare against the fp16 graph step at one token are flattered a little. The graph speculative decoder's checking passes are not affected (they feed several rows), only its plain steps and its rounds with no draft.
 
@@ -933,7 +933,7 @@ All plots are listed, with captions, under [Plots](RESULTS.md#stage10-plots) in 
 
 ## Stage 11: A Better Multi-Row Int8 Kernel, and Does It Make Int8 and Speculation Multiply
 
-[`10_multirow_kernel.ipynb`](10_multirow_kernel.ipynb) retries the one thing Stage 10 left broken. The graph decoder worked and the n-gram guesser was free, so the only thing under test in Stage 10 was the target model, and the answer was that int8 weights and speculative decoding did not multiply: the multi-row int8 kernel was slower than the fp16 layer, its time grew with the number of rows, and an int8 checking pass cost about two plain steps where the fp16 one cost about one. The per-layer times added up to that whole extra cost, so the loss was one kernel.
+`10_multirow_kernel.ipynb` retries the one thing Stage 10 left broken. The graph decoder worked and the n-gram guesser was free, so the only thing under test in Stage 10 was the target model, and the answer was that int8 weights and speculative decoding did not multiply: the multi-row int8 kernel was slower than the fp16 layer, its time grew with the number of rows, and an int8 checking pass cost about two plain steps where the fp16 one cost about one. The per-layer times added up to that whole extra cost, so the loss was one kernel.
 
 **Stage 11 asks whether that was the kernel or the idea.** Stage 10 left two pieces of evidence that it was the kernel, both gathered after the run without a GPU. Triton ships its own `ptxas` and disassembler, so a kernel can be compiled for the T4 on any machine and its machine code read. The compiled `gemvm` has shared-memory stores, loads and barriers inside its main loop: the three-dimensional accumulator and the broadcast of `x` need layout changes that Triton implements through shared memory, and a kernel whose job is to stream weights has no use for shared memory. And the arithmetic has room. At the clock the T4 runs under load, set by its power cap and not its boost clock, several fused multiply-adds fit in the time one int8 weight takes to arrive, which is more than a few rows of multiply-adds need, though the conversion and the address arithmetic share those slots.
 
@@ -1068,14 +1068,14 @@ All plots are listed, with captions, under [Plots](RESULTS.md#stage11-plots) in 
 
 ## Stage 12: The Engine, and a Head-to-Head with Hugging Face and vLLM
 
-> **Status.** The engine, its server and the load generator are built and tested on a CPU (a tiny random-weight model, real sockets). [`11_engine.ipynb`](11_engine.ipynb) and [`99_vllm_compare.ipynb`](99_vllm_compare.ipynb) have run on a Kaggle T4, and their results are below. The head-to-head with vLLM took two sessions: the first could not create vLLM's environment, and in the second vLLM ran with its default settings.
+> **Status.** The engine, its server and the load generator are built and tested on a CPU (a tiny random-weight model, real sockets). `11_engine.ipynb` and `99_vllm_compare.ipynb` have run on a Kaggle T4, and their results are below. The head-to-head with vLLM took two sessions: the first could not create vLLM's environment, and in the second vLLM ran with its default settings.
 
 Stages 1 to 11 were experiments. Each had its own loop: a cache here, a scheduler there, a graph decoder for one sequence, a speculative decoder for one sequence. None of them could serve a request, because a server needs one object that owns the model and its KV memory, accepts requests whenever they arrive, and returns tokens as it makes them. This stage is that object, and then the measurement the whole series was heading for: the same trace served by this engine, by Hugging Face `generate` and by vLLM, timed by the same client on the same clock.
 
 It adds no new lever. Every technique in the engine was measured earlier (continuous batching in Stage 4, the paged cache in Stage 5, lookup speculation in Stages 6 and 10, graph capture in Stage 10), and the engine is where they meet. What is new is what it takes to make them meet: a decode step for a changing set of requests that can live in a CUDA graph, speculation that applies only when it cannot hurt anyone else, sampling per request, and a measurement method that does not hide overload.
 
-- [`11_engine.ipynb`](11_engine.ipynb) builds and measures the engine: correctness against plain decoding on the GPU, the decode paths under load, the engine against Hugging Face at four arrival rates, latency mode, and the server in its own process. It saves `results/stage12.json`.
-- [`99_vllm_compare.ipynb`](99_vllm_compare.ipynb) runs vLLM, this repo's server and Hugging Face on the same traces in one session. It is an appendix on purpose (numbered 99, outside the stage chain): vLLM brings its own pinned PyTorch and may or may not run on a T4, and an outside package must not be able to stop the numbered notebooks from running or publishing. It publishes only its own results file (`results/vllm_compare.json`), never code.
+- `11_engine.ipynb` builds and measures the engine: correctness against plain decoding on the GPU, the decode paths under load, the engine against Hugging Face at four arrival rates, latency mode, and the server in its own process. It saves `results/stage12.json`.
+- `99_vllm_compare.ipynb` runs vLLM, this repo's server and Hugging Face on the same traces in one session. It is an appendix on purpose (numbered 99, outside the stage chain): vLLM brings its own pinned PyTorch and may or may not run on a T4, and an outside package must not be able to stop the numbered notebooks from running or publishing. It publishes only its own results file (`results/vllm_compare.json`), never code.
 
 ## What was built
 
@@ -1201,13 +1201,13 @@ The two modes are different regimes. One request at a time is where the engine's
 
 ## Stage 13: The Batched Step
 
-> **Status.** Built, tested on a CPU, and run on a Kaggle T4: [`12_batched_step.ipynb`](12_batched_step.ipynb) completed with no failed variant, and its results are below. The comparison with vLLM uses the rows of an earlier session (see the decisions); a same-session rerun of [`99_vllm_compare.ipynb`](99_vllm_compare.ipynb) with the best configuration is the next step.
+> **Status.** Built, tested on a CPU, and run on a Kaggle T4: `12_batched_step.ipynb` completed with no failed variant, and its results are below. The comparison with vLLM uses the rows of an earlier session (see the decisions); a same-session rerun of `99_vllm_compare.ipynb` with the best configuration is the next step.
 
 Stage 12 ended with a plain fact and an unproven explanation. Under load vLLM's time per output token stays nearly flat as the offered load rises, while the engine's rises several times over, and on the larger model the engine's capacity is a quarter of vLLM's. The explanation was a hypothesis, with no per-step profile behind it: a captured step reads every block of its bucket for every row, padding rows included, and `MiniQwen` then copies the keys and values of each grouped-query head up to every query head before attention, so the bytes a step moves grow with the batch times the padded length. A slower step keeps more requests running, which fills a larger bucket, which makes the step slower again.
 
 This stage measures that, and then fixes it with three changes that each aim at one part of the cost. They are run one at a time against the same traces and then together, because the point of an ablation is to say which change did what. It is exercise 5 of Stage 12, built in full.
 
-- [`12_batched_step.ipynb`](12_batched_step.ipynb) counts the bytes of one layer's attention, times its pieces and profiles a whole step; runs seven variants of the engine on the traces of Stage 12 with the per-step log on; reads the fallback threshold from that log; runs a closed-loop concurrency sweep; and serves the best variant over HTTP next to the vLLM rows of [`99_vllm_compare.ipynb`](99_vllm_compare.ipynb). It saves `results/stage13.json`.
+- `12_batched_step.ipynb` counts the bytes of one layer's attention, times its pieces and profiles a whole step; runs seven variants of the engine on the traces of Stage 12 with the per-step log on; reads the fallback threshold from that log; runs a closed-loop concurrency sweep; and serves the best variant over HTTP next to the vLLM rows of `99_vllm_compare.ipynb`. It saves `results/stage13.json`.
 
 ## What was built
 
@@ -1325,13 +1325,13 @@ The profile says where the rest of the step goes: with the expansion gone, the g
 
 ## Stage 14: The In-Place Paged Attention Kernel
 
-> **Status.** Built, tested on a CPU and **measured on a Kaggle T4** (full run, no variant failed): [`13_paged_kernel.ipynb`](13_paged_kernel.ipynb) saved `results/stage14.json`, and the numbers are in [`RESULTS.md`](RESULTS.md#stage14). Both kernels compile, are exact and run inside the CUDA graphs. They win clearly when rows fill only part of their bucket, tie or lose at a full bucket, and move their bytes at a small share of the memory bandwidth; in the engine they take a modest share off the time per token at low rates and a large one at the top rate on the larger model. The eager fallback of Stage 13 turned from a help into a cost. The gap to vLLM narrowed again and did not close.
+> **Status.** Built, tested on a CPU and **measured on a Kaggle T4** (full run, no variant failed): `13_paged_kernel.ipynb` saved `results/stage14.json`, and the numbers are in [`RESULTS.md`](RESULTS.md#stage14). Both kernels compile, are exact and run inside the CUDA graphs. They win clearly when rows fill only part of their bucket, tie or lose at a full bucket, and move their bytes at a small share of the memory bandwidth; in the engine they take a modest share off the time per token at low rates and a large one at the top rate on the larger model. The eager fallback of Stage 13 turned from a help into a cost. The gap to vLLM narrowed again and did not close.
 
 Stage 13 found that a batched decode step was mostly copies and removed the head expansion by folding the query heads. What is left is the **gather**: the blocks of every row are copied, through the block table, into one dense tensor of keys and one of values of a fixed width (the bucket), twice over, and only then does attention run. The cost of the gather is that of the bucket and the padding, not of each row's own length, so a step still gets slower as the load fills the buckets. The best engine of Stage 13 was still about three times vLLM's time per token at the top rate on the larger model, with a curve that rose with the load where vLLM's is flat.
 
 This stage builds exercise 4 of Stage 12: attention that **reads the blocks where they are**. It is the idea of Lab 3's exercise `5.2`, an online softmax over blocks, as a Triton kernel inside the engine.
 
-- [`13_paged_kernel.ipynb`](13_paged_kernel.ipynb) checks the kernels against a reference on the GPU, gates them at the level of one layer (the folded gather path against each kernel, at several fills of the bucket), profiles one step, runs six variants of the engine on the traces of Stage 12 with the step log on, a closed-loop sweep, and serves the best variant over HTTP beside the vLLM rows. It saves `results/stage14.json`.
+- `13_paged_kernel.ipynb` checks the kernels against a reference on the GPU, gates them at the level of one layer (the folded gather path against each kernel, at several fills of the bucket), profiles one step, runs six variants of the engine on the traces of Stage 12 with the step log on, a closed-loop sweep, and serves the best variant over HTTP beside the vLLM rows. It saves `results/stage14.json`.
 
 ## What was built
 
@@ -1632,7 +1632,7 @@ Each notebook ends with exercises. They are collected here.
 
 ### Stage 6: N-gram Speculation
 
-1. Use `Qwen/Qwen2.5-0.5B` to draft for larger models of the same family and measure how cheap the draft has to be for speculation to win. This is now the next stage, [`06_draft_model_speculation.ipynb`](06_draft_model_speculation.ipynb).
+1. Use `Qwen/Qwen2.5-0.5B` to draft for larger models of the same family and measure how cheap the draft has to be for speculation to win. This is now the next stage, `06_draft_model_speculation.ipynb`.
 2. Run speculative decoding inside the continuous or paged scheduler. Each sequence accepts a different number of tokens per pass, so the batch is ragged. What has to change in the decode view and the mask, and how does the measured gain compare with the projection?
 3. Speculative sampling (accepting a draft token with probability `min(1, p_target / p_draft)`) needs the draft's probabilities, which an n-gram lookup does not have, so it moved to the next stage.
 4. Propose the continuations of the two most recent matches and check both in one pass with a tree-shaped mask. When does it beat a single, longer draft?
@@ -1784,7 +1784,7 @@ Open `10_multirow_kernel.ipynb` the same way (Kaggle, GPU T4, Internet on) and r
 
 ### Stage 12
 
-- **Notebooks.** Run [`11_engine.ipynb`](11_engine.ipynb) on a Kaggle T4 (Internet on), then [`99_vllm_compare.ipynb`](99_vllm_compare.ipynb) (it installs vLLM into its own environment with `uv`, so it takes longer to start, and a cell before the long loop brings vLLM up on the smaller model so that a failure shows early). Set `QUICK = True` for a short pass. Three processes share the GPU in that notebook (vLLM, the engine's server and the Hugging Face model), so `GPU_SHARE` sets how much vLLM reserves per model size; on a different GPU, check that the three fit.
+- **Notebooks.** Run `11_engine.ipynb` on a Kaggle T4 (Internet on), then `99_vllm_compare.ipynb` (it installs vLLM into its own environment with `uv`, so it takes longer to start, and a cell before the long loop brings vLLM up on the smaller model so that a failure shows early). Set `QUICK = True` for a short pass. Three processes share the GPU in that notebook (vLLM, the engine's server and the Hugging Face model), so `GPU_SHARE` sets how much vLLM reserves per model size; on a different GPU, check that the three fit.
 - **The server.** `python -m minivllm.server --model Qwen/Qwen2.5-0.5B --graph --warmup --speculate-k 4 --port 8000`, then `curl -N localhost:8000/v1/completions -d '{"prompt": "Hello", "max_tokens": 32, "stream": true}'`.
 - **The engine in code.**
 
@@ -1799,7 +1799,7 @@ Open `10_multirow_kernel.ipynb` the same way (Kaggle, GPU T4, Internet on) and r
 
 ### Stage 13
 
-- **The notebook.** Run [`12_batched_step.ipynb`](12_batched_step.ipynb) on a Kaggle T4 (Internet on, the secret `minivllm-github-token` attached). Set `QUICK = True` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes, and it publishes, so set `PUSH = False` if a smoke run should not push. The full run takes about an hour and twenty minutes; restart the kernel before it.
+- **The notebook.** Run `12_batched_step.ipynb` on a Kaggle T4 (Internet on, the secret `minivllm-github-token` attached). Set `QUICK = True` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes, and it publishes, so set `PUSH = False` if a smoke run should not push. The full run takes about an hour and twenty minutes; restart the kernel before it.
 - **One variant by hand.**
 
   ```python
@@ -1814,7 +1814,7 @@ Open `10_multirow_kernel.ipynb` the same way (Kaggle, GPU T4, Internet on) and r
 
 ### Stage 14
 
-- **The notebook.** Run [`13_paged_kernel.ipynb`](13_paged_kernel.ipynb) on a Kaggle T4 (Internet on, the secret `minivllm-github-token` **attached before pressing run**). Set `QUICK = True` and `PUSH = False` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes. The full run takes about an hour; restart the kernel before it.
+- **The notebook.** Run `13_paged_kernel.ipynb` on a Kaggle T4 (Internet on, the secret `minivllm-github-token` **attached before pressing run**). Set `QUICK = True` and `PUSH = False` first: it runs every variant, the closed loop and the server section on the 0.5B model with fewer requests and two rates, in about ten minutes. The full run takes about an hour; restart the kernel before it.
 - **One kernel by hand.**
 
   ```python
@@ -1955,7 +1955,7 @@ minivllm/
 
 Eleven stages built the engine one idea at a time: a KV cache, batching, continuous scheduling, a paged cache, speculative decoding with two kinds of guesser, a weight format that reads fewer bytes per token, a kernel that reads it, a decode loop that lives in CUDA graphs, and a retry of the multi-row int8 kernel. The kernel line stopped at Stage 11 with a documented negative result (the extra rows of a checking pass look limited by arithmetic on a T4, so int8 and the lookup do not multiply), and its remaining levers stay as exercises. [`docs/learned.md`](docs/learned.md) is what those stages taught.
 
-Stage 12 is the engine itself: one `LLMEngine` that composes continuous batching, the paged cache, graph decoding and the lookup, with sampling, stop tokens and a small server, and a load generator that serves the same open-loop traces to the engine, Hugging Face `generate` and vLLM. The engine run is in ([`11_engine.ipynb`](11_engine.ipynb)): it is exact in every mode, far ahead of Hugging Face under load, and a large win in latency mode, and it found a regression, the batched captured step losing to the eager one on the larger model. The vLLM comparison ([`99_vllm_compare.ipynb`](99_vllm_compare.ipynb)) is in too: vLLM keeps its time per token flat as the load rises where the engine's rises several times over, so vLLM holds the latency target at the top rate at both sizes and the engine only on the smaller model, while one request at a time the two are close. What comes next is the fixes the regression points at (do not expand the key-value heads in decode attention, finer buckets, a fallback to the eager step above a batch size) and what the engine still lacks, each an exercise in [`docs/stage12.md`](docs/stage12.md): preemption, chunked prefill, prefix caching and a paged-attention kernel. Two questions from earlier stages stay open: draft models whose feed is captured in a graph, and a bigger GPU where decode is limited by reading the weights, where a small draft model should also be cheaper relative to its target.
+Stage 12 is the engine itself: one `LLMEngine` that composes continuous batching, the paged cache, graph decoding and the lookup, with sampling, stop tokens and a small server, and a load generator that serves the same open-loop traces to the engine, Hugging Face `generate` and vLLM. The engine run is in (`11_engine.ipynb`): it is exact in every mode, far ahead of Hugging Face under load, and a large win in latency mode, and it found a regression, the batched captured step losing to the eager one on the larger model. The vLLM comparison (`99_vllm_compare.ipynb`) is in too: vLLM keeps its time per token flat as the load rises where the engine's rises several times over, so vLLM holds the latency target at the top rate at both sizes and the engine only on the smaller model, while one request at a time the two are close. What comes next is the fixes the regression points at (do not expand the key-value heads in decode attention, finer buckets, a fallback to the eager step above a batch size) and what the engine still lacks, each an exercise in [`docs/stage12.md`](docs/stage12.md): preemption, chunked prefill, prefix caching and a paged-attention kernel. Two questions from earlier stages stay open: draft models whose feed is captured in a graph, and a bigger GPU where decode is limited by reading the weights, where a small draft model should also be cheaper relative to its target.
 
 ## References
 
